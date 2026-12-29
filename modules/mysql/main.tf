@@ -140,8 +140,9 @@ module "cluster" {
 
   name = var.name
 
-  engine         = "aurora-mysql"
-  engine_version = var.engine_version
+  engine                      = "aurora-mysql"
+  engine_version              = var.engine_version
+  allow_major_version_upgrade = var.allow_major_version_upgrade
   # engine_mode is "provisioned" either way — it is the cluster's billing mode,
   # not the instance's, and Serverless v2 lives inside it. What actually picks
   # between the two is the instance class, per instance: db.serverless takes its

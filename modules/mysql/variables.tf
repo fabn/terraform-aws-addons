@@ -153,6 +153,17 @@ variable "engine_version" {
   nullable    = true
 }
 
+# Not left on: a major upgrade takes the cluster down and cannot be undone in
+# place, so a bumped engine_version should be refused until someone says it is
+# meant. It is a Terraform-side flag, so turning it on or off alone changes
+# nothing on the cluster.
+variable "allow_major_version_upgrade" {
+  description = "Let an engine_version change cross a major version (e.g. Aurora MySQL 3 to 8.4). Set cluster_family to the new version's in the same apply. With apply_immediately the upgrade, and its downtime, starts at apply."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
 variable "slow_query_log" {
   description = "Log queries slower than long_query_time and export them to CloudWatch Logs. Opt out for throwaway environments."
   type        = bool
