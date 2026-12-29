@@ -405,7 +405,7 @@ Monday night to see a change is usually worse than the interruption it avoids.
 
 ### Beyond an app-stack addon (mysql)
 
-Three options the root wrapper does not expose, for callers using
+Four options the root wrapper does not expose, for callers using
 `modules/mysql` directly as a database rather than as a stack addon.
 
 **Extra engine parameters.** `cluster_parameters` is merged into the same
@@ -447,6 +447,19 @@ database — but required when it replicates from a source outside the VPC, sinc
 replication is outbound: the writer dials the source. With no egress rule the
 connection never establishes, and `SHOW REPLICA STATUS` reports
 `Can't connect to MySQL server` as though the source were down.
+
+**A major version upgrade.** `allow_major_version_upgrade = true` lets an
+`engine_version` change cross a major version, in place. The parameter group
+belongs to a version, so its family changes in the same apply:
+
+```hcl
+engine_version              = "8.4.mysql_aurora.8.4.12"
+cluster_family              = "aurora-mysql8.4"
+allow_major_version_upgrade = true
+```
+
+The cluster is down while it runs, and with `apply_immediately` (the default) it
+starts at apply. Try it on a clone first.
 
 **The Data API.** `enable_http_endpoint = true` allows SQL over HTTPS with no
 route into the VPC, and backs the console's query editor. Availability varies
