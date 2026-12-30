@@ -504,7 +504,7 @@ either `source_cluster_identifier` or `source_cluster_resource_id`, not both.
 `snapshot_identifier` is the sibling for restoring a snapshot; it is mutually
 exclusive with `clone_from`.
 
-**A clone inherits its credentials, and cannot be given different ones.** The
+**A clone inherits its credentials.** The
 accounts live in the storage volume the clone shares with its source, and
 `restore-db-cluster-to-point-in-time` exposes no `master-*` parameter at all —
 there is no API surface through which credentials could be supplied at restore
@@ -519,12 +519,15 @@ time. Two consequences:
   when RDS owns the password. Pass it *wrong* and nothing fails at apply — the
   published URL simply will not authenticate.
 
-`manage_master_user_password` is rejected in this mode. Not because handing the
-inherited master to Secrets Manager is impossible, but because it cannot happen
-*at creation*: the restore APIs take no such parameter, so the flag would be
-silently dropped. `modify-db-cluster` does accept it, so rotating a clone's
-master onto a managed secret is a later operation — one this addon does not
-currently perform.
+On mysql, `manage_master_user_password = true` replaces the inherited master
+password with one RDS manages. The restore APIs take no such parameter, so the
+AWS provider sends it in a `modify-db-cluster` right after the restore. It can
+also be turned on later on an existing clone, in place. It cannot be combined
+with `source_master_password`, which would describe a password that no longer
+works. Only the master changes: the other accounts keep the source's passwords.
+
+> Turn it on while the cluster is awake. One paused at 0 ACU can accept the
+> change and discard it: check that `master_user_secret_arn` is not null.
 
 > **Every account on the source exists on the clone, with the source's
 > passwords** — including whatever the application connects as. That is fine

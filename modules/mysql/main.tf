@@ -172,9 +172,8 @@ module "cluster" {
   # side, and Terraform never learns it. The choice between those two belongs to
   # the caller (see var.manage_master_user_password).
   #
-  # Restored, there is no choice to make: the master user and its password come
-  # from the source, so both arguments go null and the provider reads back what
-  # the cluster actually came up with.
+  # Restored, nothing is generated here: the master user comes from the source,
+  # and so does its password unless RDS is asked to manage it.
   master_username             = local.restored ? null : var.username
   manage_master_user_password = var.manage_master_user_password
   master_password_wo          = one(random_password.admin[*].result)
