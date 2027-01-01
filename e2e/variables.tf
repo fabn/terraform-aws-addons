@@ -3,3 +3,9 @@ variable "name" {
   type        = string
   default     = "aws-addons-e2e"
 }
+
+variable "clones" {
+  description = "Clones of the stack's MySQL cluster, by suffix; the value turns manage_master_user_password on."
+  type        = map(bool)
+  default     = {}
+}

@@ -790,7 +790,7 @@ run "rejects_a_source_password_on_an_empty_cluster" {
   expect_failures = [var.source_master_password]
 }
 
-run "rejects_a_managed_master_password_on_a_clone" {
+run "clone_can_hand_its_master_password_to_rds" {
   command = plan
 
   module {
@@ -805,9 +805,34 @@ run "rejects_a_managed_master_password_on_a_clone" {
     subnet_ids                  = ["subnet-1", "subnet-2"]
   }
 
-  # There would be nothing to manage: the clone comes up with the source's
-  # credential, so the secret RDS was asked to mint never gets created.
-  expect_failures = [var.manage_master_user_password]
+  assert {
+    condition     = length(random_password.admin) == 0
+    error_message = "no password should be generated when RDS owns it"
+  }
+
+  assert {
+    condition     = length(output.sensitive_env) == 0
+    error_message = "sensitive_env should be empty when RDS owns the master password"
+  }
+}
+
+run "rejects_a_source_password_next_to_a_managed_one" {
+  command = plan
+
+  module {
+    source = "./modules/mysql"
+  }
+
+  variables {
+    name                        = "myapp-mysql"
+    manage_master_user_password = true
+    source_master_password      = "sourcepassword"
+    clone_from                  = { source_cluster_identifier = "prod-mysql" }
+    vpc_id                      = "vpc-12345"
+    subnet_ids                  = ["subnet-1", "subnet-2"]
+  }
+
+  expect_failures = [var.source_master_password]
 }
 
 run "mysql_publishes_the_cluster_arn" {

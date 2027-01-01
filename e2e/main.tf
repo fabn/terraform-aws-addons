@@ -44,3 +44,35 @@ module "addons" {
     Component = "e2e"
   }
 }
+
+# Clones of the stack's database. The suite adds them in a later run, once the
+# source exists.
+module "clone" {
+  source   = "./../modules/mysql"
+  for_each = var.clones
+
+  name                        = "${var.name}-clone-${each.key}"
+  clone_from                  = { source_cluster_identifier = module.addons.mysql.cluster_identifier }
+  manage_master_user_password = each.value
+
+  vpc_id     = data.aws_vpc.default.id
+  subnet_ids = data.aws_subnets.default.ids
+
+  enhanced_monitoring  = false
+  performance_insights = false
+  deletion_protection  = false
+  skip_final_snapshot  = true
+
+  tags = {
+    Component = "e2e"
+  }
+}
+
+# Read back from AWS, so the assertions do not rely on what Terraform planned.
+data "aws_rds_cluster" "clone" {
+  for_each = var.clones
+
+  cluster_identifier = module.clone[each.key].cluster_identifier
+
+  depends_on = [module.clone]
+}

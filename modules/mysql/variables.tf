@@ -220,22 +220,15 @@ variable "cluster_parameters" {
 # Worth it when the master user is an administrative account rather than the one
 # the application connects as: nothing needs a URL composed from it, and the
 # credential stops living in Terraform state.
+#
+# Works on a restored cluster too. The restore APIs take no such parameter, so
+# the provider sends it in a modify-db-cluster right after the restore, which
+# replaces the password inherited from the source.
 variable "manage_master_user_password" {
-  description = "Let RDS generate and store the master password in Secrets Manager instead of generating it here. Not available when restoring, which keeps the source's credential."
+  description = "Let RDS generate and store the master password in Secrets Manager instead of generating it here. On a clone or a snapshot restore it replaces the source's master password."
   type        = bool
   default     = false
   nullable    = false
-
-  # Not at creation, which is a narrower claim than impossible: the restore APIs
-  # take no such parameter, so RDS would drop the flag and mint nothing. A later
-  # modify-db-cluster does accept it, so rotating an inherited master onto a
-  # managed secret is a real operation — just not one this addon performs, and
-  # accepting the variable here would promise it at a point where it cannot
-  # happen.
-  validation {
-    condition     = !var.manage_master_user_password || (var.clone_from == null && var.snapshot_identifier == null)
-    error_message = "manage_master_user_password cannot be set while restoring: the restore APIs drop it, so the clone would keep the source's master password regardless (pass it as source_master_password to publish the credentials)."
-  }
 }
 
 # Cloning: create the cluster as a copy-on-write clone of an existing one
@@ -344,6 +337,11 @@ variable "source_master_password" {
   validation {
     condition     = var.source_master_password == null || var.clone_from != null || var.snapshot_identifier != null
     error_message = "source_master_password only applies when restoring (clone_from or snapshot_identifier); an empty cluster generates its own password."
+  }
+
+  validation {
+    condition     = var.source_master_password == null || !var.manage_master_user_password
+    error_message = "source_master_password cannot be combined with manage_master_user_password: RDS replaces the source's password, so the published credentials would not authenticate."
   }
 }
 

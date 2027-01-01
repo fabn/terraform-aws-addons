@@ -19,7 +19,7 @@ set -euo pipefail
 name="${TF_VAR_name:?TF_VAR_name must be set}"
 blocking="${WAIT:-0}"
 
-cluster="${name}-mysql"
+clusters="${name}-clone-managed ${name}-clone-inherited ${name}-mysql"
 redis="${name}-redis"
 memcached="${name}-memcached"
 
@@ -27,33 +27,35 @@ leftover() {
   echo "::warning title=e2e leftover::${1} outlived its run, deleting it"
 }
 
-if aws rds describe-db-clusters --db-cluster-identifier "$cluster" >/dev/null 2>&1; then
-  leftover "Aurora cluster $cluster"
-  members=$(aws rds describe-db-clusters --db-cluster-identifier "$cluster" \
-    --query 'DBClusters[0].DBClusterMembers[].DBInstanceIdentifier' \
-    --output text 2>/dev/null || true)
-  if [ "$members" = "None" ]; then
-    members=""
-  fi
-  for member in $members; do
-    aws rds delete-db-instance --db-instance-identifier "$member" \
-      --skip-final-snapshot --delete-automated-backups >/dev/null 2>&1 || true
-  done
-  if [ "$blocking" = 1 ]; then
+for cluster in $clusters; do
+  if aws rds describe-db-clusters --db-cluster-identifier "$cluster" >/dev/null 2>&1; then
+    leftover "Aurora cluster $cluster"
+    members=$(aws rds describe-db-clusters --db-cluster-identifier "$cluster" \
+      --query 'DBClusters[0].DBClusterMembers[].DBInstanceIdentifier' \
+      --output text 2>/dev/null || true)
+    if [ "$members" = "None" ]; then
+      members=""
+    fi
     for member in $members; do
-      aws rds wait db-instance-deleted --db-instance-identifier "$member"
+      aws rds delete-db-instance --db-instance-identifier "$member" \
+        --skip-final-snapshot --delete-automated-backups >/dev/null 2>&1 || true
     done
-    aws rds delete-db-cluster --db-cluster-identifier "$cluster" \
-      --skip-final-snapshot >/dev/null 2>&1 || true
-    aws rds wait db-cluster-deleted --db-cluster-identifier "$cluster"
-    aws rds delete-db-subnet-group --db-subnet-group-name "$cluster" >/dev/null 2>&1 || true
-  else
-    # Fired anyway: it fails while the instances are still deleting, and
-    # succeeds when the run leaked a cluster that never got one.
-    aws rds delete-db-cluster --db-cluster-identifier "$cluster" \
-      --skip-final-snapshot >/dev/null 2>&1 || true
+    if [ "$blocking" = 1 ]; then
+      for member in $members; do
+        aws rds wait db-instance-deleted --db-instance-identifier "$member"
+      done
+      aws rds delete-db-cluster --db-cluster-identifier "$cluster" \
+        --skip-final-snapshot >/dev/null 2>&1 || true
+      aws rds wait db-cluster-deleted --db-cluster-identifier "$cluster"
+      aws rds delete-db-subnet-group --db-subnet-group-name "$cluster" >/dev/null 2>&1 || true
+    else
+      # Fired anyway: it fails while the instances are still deleting, and
+      # succeeds when the run leaked a cluster that never got one.
+      aws rds delete-db-cluster --db-cluster-identifier "$cluster" \
+        --skip-final-snapshot >/dev/null 2>&1 || true
+    fi
   fi
-fi
+done
 
 if aws elasticache describe-replication-groups --replication-group-id "$redis" >/dev/null 2>&1; then
   leftover "Redis replication group $redis"
