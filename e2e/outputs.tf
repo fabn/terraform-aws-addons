@@ -16,7 +16,7 @@ output "clone_resource_ids" {
 
 output "clone_managed_secrets" {
   description = "Whether AWS reports an RDS-managed master secret on each clone."
-  value       = { for k, v in data.aws_rds_cluster.clone : k => length(v.master_user_secret) > 0 }
+  value       = { for k, v in data.aws_rds_cluster.clone : k => try(length(v.master_user_secret), 0) > 0 }
 }
 
 output "clone_published_secrets" {
