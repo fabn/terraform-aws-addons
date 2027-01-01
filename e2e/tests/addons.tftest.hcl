@@ -70,9 +70,18 @@ run "hands_the_password_of_an_existing_clone_to_rds" {
     condition     = output.clone_resource_ids == run.clones_the_database.clone_resource_ids
     error_message = "turning manage_master_user_password on should not replace the clone"
   }
+}
+
+# The apply that turns it on creates the secret but still outputs a null ARN.
+run "publishes_the_secret_of_an_existing_clone" {
+  command = apply
+
+  variables {
+    clones = { managed = true, inherited = true }
+  }
 
   assert {
     condition     = output.clone_published_secrets.inherited
-    error_message = "master_user_secret_arn should be published in the apply that turns it on"
+    error_message = "master_user_secret_arn should be published in the apply after the one that turns it on"
   }
 }

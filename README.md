@@ -527,7 +527,9 @@ with `source_master_password`, which would describe a password that no longer
 works. Only the master changes: the other accounts keep the source's passwords.
 
 > Turn it on while the cluster is awake. One paused at 0 ACU can accept the
-> change and discard it: check that `master_user_secret_arn` is not null.
+> change and discard it. On an existing clone `master_user_secret_arn` stays null
+> after the apply that turns it on; if it is still null after the next one, the
+> change was discarded.
 
 > **Every account on the source exists on the clone, with the source's
 > passwords** — including whatever the application connects as. That is fine
